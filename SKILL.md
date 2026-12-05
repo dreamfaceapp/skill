@@ -1,6 +1,6 @@
 ---
 name: dreamapi-skill
-description: "48 AI-powered tools for video generation, talking avatars, image editing, voice cloning, Google Gemini image generation, virtual try-on, OpenAI GPT image, and more — powered by DreamAPI. Describe what you want and the agent handles the rest."
+description: "52 AI-powered tools for video generation, talking avatars, image editing, voice cloning, Google Gemini image generation, virtual try-on, OpenAI GPT image, and more — powered by DreamAPI. Describe what you want and the agent handles the rest."
 compatibility: Requires Python 3.10+
 metadata:
   tags: dreamapi, avatar, lipsync, video, image, voice, tts, flux, wan2.1, ai, api, text2image, image2video, face-swap, remove-bg, video-translate, voice-clone, google-gemini, image-gen, try-on, openai, gpt-image, seedream, dreamvideo
@@ -10,7 +10,7 @@ metadata:
 
 # DreamAPI Skill
 
-> 48 AI tools powered by [DreamAPI](https://api.newportai.com/) — from Newport AI.
+> 52 AI tools powered by [DreamAPI](https://api.newportai.com/) — from Newport AI.
 
 ## Execution Rule
 
@@ -48,6 +48,8 @@ metadata:
 | Video Watermark Removal | ~1–3 min |
 | Video Enhance | ~2–5 min |
 | Video Translate | ~3–5 min |
+| Seed Audio 1.5 (text/reference) | ~10–60s |
+| Seed Audio 1.5 (translation/separation) | ~30–90s |
 | Voice Clone | ~30s–1 min |
 | TTS (Common / Pro / Clone) | ~10–30s |
 | Remove Background | ~10–30s |
@@ -131,6 +133,7 @@ Decision tree:
 | Google | `scripts/google_gen.py` | [google_gen.md](references/google_gen.md) | Nano Banana 2, Nano Banana Pro, Nano Banana Lite (text-to-image and image-to-image) |
 | OpenAI | `scripts/open_ai.py` | [open_ai.md](references/open_ai.md) | GPT Image 2 and GPT Image 2.5/2.6 Flare/Sunburst text-to-image and image-to-image |
 | Voice | `scripts/voice.py` | [voice.md](references/voice.md) | Voice Clone, TTS Clone, TTS Common, TTS Pro, Voice List |
+| Seed Audio | `scripts/seed_audio.py` | [seed_audio.md](references/seed_audio.md) | Seed Audio 1.5 Text To Audio, Reference To Audio, Video Translation, Audio Separation |
 | User | `scripts/user.py` | [user.md](references/user.md) | Credit balance |
 
 > **Read individual reference docs for usage, options, and examples.**
@@ -211,6 +214,12 @@ What does the user need?
 ├─ Translate video speech?
 │  → video_translate.py
 │
+├─ Generate audio, sound effects, or ambience (Seed Audio 1.5)?
+│  ├─ From text only → seed_audio.py text-to-audio
+│  ├─ From a reference image/video/audio → seed_audio.py reference-to-audio
+│  ├─ Dub a video into another language → seed_audio.py video-translation
+│  └─ Split audio into tracks → seed_audio.py audio-separation
+│
 ├─ Text-to-speech?
 │  ├─ With cloned voice → voice.py clone + tts-clone
 │  ├─ Standard quality → voice.py tts-common
@@ -249,6 +258,10 @@ What does the user need?
 | "Animate this image into a video" | `video_gen.py dreamvideo-image2video run --images` or `video_gen.py image2video run` or `byte_dance.py seedance run --image-url` |
 | "Create a transition between these two images" | `video_gen.py dreamvideo-image2video run --images <first> <last>` or `video_gen.py head-tail run` or `byte_dance.py seedance run --image-url --end-image-url` |
 | "Generate video with text, images, video or audio inputs" | `byte_dance.py seedance-2.5 run` or `byte_dance.py seedance run` |
+| "Generate speech or ambience from a prompt" | `seed_audio.py text-to-audio run --prompt "..."` |
+| "Add sound to this image, video, or audio clip" | `seed_audio.py reference-to-audio run --prompt "..." --image-url/--video-url/--audio-url <url>` |
+| "Dub this video into another language" | `seed_audio.py video-translation run --video-url <url> --target-language fr` |
+| "Split this audio into vocals and background music" | `seed_audio.py audio-separation run --audio-url <url> --prompt "..."` |
 | "Generate image with Google Gemini (fast)" | `google_gen.py nano-banana-2 run` |
 | "Generate premium image with Google Gemini" | `google_gen.py nano-banana-pro run` |
 | "Generate a budget 1K image with Google Nano Banana Lite" | `google_gen.py nano-banana-lite run --text "..."` |
@@ -313,8 +326,9 @@ See [references/error_handling.md](references/error_handling.md) for error codes
 | Video Translate | Video Translate 2.0 | 1 |
 | Voice | Voice Clone, TTS Clone, TTS Common, TTS Pro, Voice List | 5 |
 | ByteDance | Seedance 2.5, Seedance 2.5 Draft, Seedance 2.5 Draft Complete, Seedance 2.0, Seedance 2.0 Mini, Seedream, Seedream 5.5 | 7 |
+| Seed Audio | Seed Audio 1.5 Text To Audio, Reference To Audio, Video Translation, Audio Separation | 4 |
 | Google | Nano Banana 2, Nano Banana Pro, Nano Banana Lite | 3 |
 | OpenAI | GPT Image 2 and GPT Image 2.5/2.6 Flare and Sunburst T2I/I2I | 9 |
-| **Total** | | **48** |
+| **Total** | | **52** |
 
 > **Never promise capabilities that don't exist as modules.**
