@@ -1,6 +1,6 @@
 # DreamAPI Skill
 
-An AI agent skill that gives you access to 48 AI-powered tools for video generation, talking avatars, image editing, voice cloning, and more — all by simply describing what you want in natural language.
+An AI agent skill that gives you access to 52 AI-powered tools for video generation, talking avatars, image editing, voice cloning, and more — all by simply describing what you want in natural language.
 
 This skill follows the [Agent Skills specification](https://agentskills.io/specification) and works with any compatible AI coding assistant (Cursor, Claude Code, etc.).
 
@@ -32,7 +32,7 @@ The real power is chaining capabilities. Describe a goal and the AI orchestrates
 
 **Portrait restoration** — colorize a B&W photo, enhance resolution, then animate it into a short video clip.
 
-## Available Tools (48)
+## Available Tools (52)
 
 | Category | Tools | Script |
 |----------|-------|--------|
@@ -43,6 +43,7 @@ The real power is chaining capabilities. Describe a goal and the AI orchestrates
 | Video Editing (5) | Swap Face Video, Video Matting, Composite, Watermark Remover, Video Enhance | `scripts/video_edit.py` |
 | Video Translate (1) | Video Translate 2.0 | `scripts/video_translate.py` |
 | ByteDance (7) | Seedance 2.5, Seedance 2.5 Draft, Seedance 2.5 Draft Complete, Seedance 2.0, Seedance 2.0 Mini, Seedream, Seedream 5.5 | `scripts/byte_dance.py` |
+| Seed Audio (4) | Seed Audio 1.5 Text To Audio, Reference To Audio, Video Translation, Audio Separation | `scripts/seed_audio.py` |
 | Google (3) | Nano Banana 2, Nano Banana Pro, Nano Banana Lite | `scripts/google_gen.py` |
 | OpenAI (9) | GPT Image 2 and GPT Image 2.5/2.6 Flare and Sunburst T2I/I2I | `scripts/open_ai.py` |
 | Voice (5) | Voice Clone, TTS Clone, TTS Common, TTS Pro, Voice List | `scripts/voice.py` |
