@@ -1,16 +1,16 @@
 ---
 name: dreamapi-skill
-description: "52 AI-powered tools for video generation, talking avatars, image editing, voice cloning, Google Gemini image generation, virtual try-on, OpenAI GPT image, and more — powered by DreamAPI. Describe what you want and the agent handles the rest."
+description: "62 AI-powered tools for video generation, talking avatars, image editing, voice cloning, Google Gemini image generation, virtual try-on, OpenAI GPT image, and more — powered by DreamAPI. Describe what you want and the agent handles the rest."
 compatibility: Requires Python 3.10+
 metadata:
-  tags: dreamapi, avatar, lipsync, video, image, voice, tts, flux, wan2.1, ai, api, text2image, image2video, face-swap, remove-bg, video-translate, voice-clone, google-gemini, image-gen, try-on, openai, gpt-image, seedream, dreamvideo
+  tags: dreamapi, avatar, lipsync, video, image, voice, tts, flux, wan2.1, ai, api, text2image, image2video, face-swap, remove-bg, video-translate, voice-clone, google-gemini, image-gen, try-on, openai, gpt-image, seedream, dreamvideo, happywan
   requires: python3
   primaryEnv: DREAMAPI_API_KEY
 ---
 
 # DreamAPI Skill
 
-> 52 AI tools powered by [DreamAPI](https://api.newportai.com/) — from Newport AI.
+> 62 AI tools powered by [DreamAPI](https://api.newportai.com/) — from Newport AI.
 
 ## Execution Rule
 
@@ -43,6 +43,7 @@ metadata:
 | Virtual Try-On | ~30s–1 min |
 | Video Generation (Wan2.1) | ~3–5 min |
 | Video Generation (DreamVideo 3.0) | ~3–10 min |
+| Video Generation (HappyWan / HappyWan Prime) | ~3–10 min |
 | Video Generation (Seedance 2.0 / 2.5) | ~3–10 min |
 | Video Editing (Swap Face / Matting) | ~2–5 min |
 | Video Watermark Removal | ~1–3 min |
@@ -127,6 +128,7 @@ Decision tree:
 | Image Gen | `scripts/image_gen.py` | [image_gen.md](references/image_gen.md) | Flux Text-to-Image, Flux Image-to-Image |
 | Image Edit | `scripts/image_edit.py` | [image_edit.md](references/image_edit.md) | Colorize, Enhance, Outpainting, Swap Face, Remove BG, Virtual Try-On |
 | Video Gen | `scripts/video_gen.py` | [video_gen.md](references/video_gen.md) | Wan2.1 Text/Image/Head-Tail, DreamVideo 3.0 Text/Image/Reference |
+| HappyWan | `scripts/happywan.py` | [happywan.md](references/happywan.md) | HappyWan and HappyWan Prime: Text, Image, Reference, Edit, Extend |
 | Video Edit | `scripts/video_edit.py` | [video_edit.md](references/video_edit.md) | Swap Face Video, Video Matting, Composite, Watermark Remover, Video Enhance |
 | Video Translate | `scripts/video_translate.py` | [video_translate.md](references/video_translate.md) | Video Translate 2.0 (en/zh/es) |
 | ByteDance | `scripts/byte_dance.py` | [byte_dance.md](references/byte_dance.md) | Seedance 2.5, Seedance 2.5 Draft, Seedance 2.5 Draft Complete, Seedance 2.0, Seedance 2.0 Mini, Seedream, Seedream 5.5 |
@@ -185,19 +187,29 @@ What does the user need?
 │  └─ Try on clothes virtually → image_edit.py try-on
 │
 ├─ Generate a video from text?
+│  ├─ HappyWan / HappyWan Prime (2–45s, 480P/720P/1080P) → happywan.py text-to-video or happywan-prime-text-to-video
 │  ├─ DreamVideo 3.0 (3–15s, 480P/720P) → video_gen.py dreamvideo-text2video
 │  └─ Wan2.1 → video_gen.py text2video
 │
 ├─ Animate an image into video?
+│  ├─ HappyWan / HappyWan Prime first frame, optional last frame → happywan.py image-to-video --image-url [--end-image-url]
 │  ├─ DreamVideo 3.0 (1 image = i2v) → video_gen.py dreamvideo-image2video --images
 │  ├─ DreamVideo 3.0 reference-guided video → video_gen.py dreamvideo-3.0-reference-to-video
 │  ├─ Wan2.1 → video_gen.py image2video
 │  └─ Seedance first frame → byte_dance.py seedance / seedance-2.5 --image-url
 │
 ├─ Create transition between two frames?
+│  ├─ HappyWan / HappyWan Prime → happywan.py image-to-video --image-url <first> --end-image-url <last>
 │  ├─ DreamVideo 3.0 (2 images, first-last) → video_gen.py dreamvideo-image2video --images <first> <last>
 │  ├─ Wan2.1 → video_gen.py head-tail
 │  └─ Seedance first-last frame → byte_dance.py seedance / seedance-2.5 --image-url --end-image-url
+│
+├─ Generate video from reference images, videos, or audio (HappyWan)?
+│  → happywan.py reference-to-video or happywan-prime-reference-to-video
+│
+├─ Edit or extend an existing video (HappyWan)?
+│  ├─ Edit → happywan.py edit-video --video-url
+│  └─ Extend → happywan.py extend-video --video-url
 │
 ├─ Generate video with multi-modal inputs (text + images + video + audio)?
 │  ├─ Draft then 1080p final → byte_dance.py seedance-2.5-draft, then seedance-2.5-draft-complete
@@ -253,7 +265,12 @@ What does the user need?
 | "Swap the face in this photo" | `image_edit.py swap-face run` |
 | "Remove the background" | `image_edit.py remove-bg run` |
 | "Try on clothes virtually" | `image_edit.py try-on run` |
-| "Generate a video about..." | `video_gen.py dreamvideo-text2video run` or `video_gen.py text2video run` |
+| "Generate a video about..." | `video_gen.py dreamvideo-text2video run` or `video_gen.py text2video run` or `happywan.py text-to-video run` |
+| "Generate a HappyWan video from text" | `happywan.py text-to-video run --prompt "..."` (Prime: `happywan-prime-text-to-video`) |
+| "Animate this image with HappyWan, optional last frame" | `happywan.py image-to-video run --image-url <first> [--end-image-url <last>]` |
+| "Generate a HappyWan video from reference images, video, or audio" | `happywan.py reference-to-video run --images ... [--videos ...] [--audios ...]` |
+| "Edit this video with HappyWan" | `happywan.py edit-video run --video-url <url> --prompt "..."` |
+| "Extend this video with HappyWan" | `happywan.py extend-video run --video-url <url> --prompt "..."` |
 | "Generate a video guided by reference media" | `video_gen.py dreamvideo-3.0-reference-to-video run --images ... --videos ... --audios ...` |
 | "Animate this image into a video" | `video_gen.py dreamvideo-image2video run --images` or `video_gen.py image2video run` or `byte_dance.py seedance run --image-url` |
 | "Create a transition between these two images" | `video_gen.py dreamvideo-image2video run --images <first> <last>` or `video_gen.py head-tail run` or `byte_dance.py seedance run --image-url --end-image-url` |
@@ -322,6 +339,7 @@ See [references/error_handling.md](references/error_handling.md) for error codes
 | Image Generation | Flux Text-to-Image, Flux Image-to-Image | 2 |
 | Image Editing | Colorize, Enhance, Outpainting, Swap Face, Remove BG, Virtual Try-On | 6 |
 | Video Generation | Wan2.1 Text/Image/Head-Tail, DreamVideo 3.0 Text/Image/Reference | 6 |
+| HappyWan | HappyWan and HappyWan Prime: Text, Image, Reference, Edit, Extend | 10 |
 | Video Editing | Swap Face Video, Video Matting, Composite, Watermark Remover, Video Enhance | 5 |
 | Video Translate | Video Translate 2.0 | 1 |
 | Voice | Voice Clone, TTS Clone, TTS Common, TTS Pro, Voice List | 5 |
@@ -329,6 +347,6 @@ See [references/error_handling.md](references/error_handling.md) for error codes
 | Seed Audio | Seed Audio 1.5 Text To Audio, Reference To Audio, Video Translation, Audio Separation | 4 |
 | Google | Nano Banana 2, Nano Banana Pro, Nano Banana Lite | 3 |
 | OpenAI | GPT Image 2 and GPT Image 2.5/2.6 Flare and Sunburst T2I/I2I | 9 |
-| **Total** | | **52** |
+| **Total** | | **62** |
 
 > **Never promise capabilities that don't exist as modules.**
