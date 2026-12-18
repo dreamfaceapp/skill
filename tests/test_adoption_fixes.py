@@ -38,10 +38,17 @@ class Item1ReadmeInstall(unittest.TestCase):
 
 
 class Item2GithubDescription(unittest.TestCase):
-    def test_readme_tool_count_is_48(self):
+    def test_readme_tool_count_matches_skill(self):
         text = (ROOT / "README.md").read_text()
-        self.assertIn("48 AI-powered tools", text)
-        self.assertIn("## Available Tools (48)", text)
+        skill = (ROOT / "SKILL.md").read_text()
+        table = skill.split("## Capability Boundaries", 1)[1].split("| **Total**", 1)[0]
+        count = sum(int(line.split("|")[-2]) for line in table.splitlines()
+                    if line.startswith("|") and line.split("|")[-2].strip().isdigit())
+        self.assertIn(f"**Total** | | **{count}**", skill)
+        self.assertIn(f"{count} AI-powered tools", skill)
+        self.assertIn(f"> {count} AI tools", skill)
+        self.assertIn(f"{count} AI-powered tools", text)
+        self.assertIn(f"## Available Tools ({count})", text)
 
 
 class Item3SeedanceMediaUpload(unittest.TestCase):
