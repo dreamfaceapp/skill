@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""DreamAPI ByteDance — Seedance 2.5/2.0 video generation and Seedream image generation.
+"""DreamAPI ByteDance — Seedance 2.6/2.6 Flash/2.5/2.0 video generation and Seedream image generation.
 
 Subcommands:
+    seedance-2.6  Generate, edit or extend video (720p/1080p/4k)
+    seedance-2.6-flash  Generate, edit or extend video (480p/720p/1080p)
     seedance-2.5  Generate video with text/image/video/audio inputs (Seedance 2.5, 480p/720p/1080p/4k)
     seedance-2.5-draft  Generate a 480p draft
     seedance-2.5-draft-complete  Generate a 1080p final video from a draft ID
@@ -11,6 +13,8 @@ Subcommands:
     seedream-5.5   Generate or edit images with Seedream 5.5
 
 Usage:
+    python byte_dance.py seedance-2.6 run --prompt "..." --resolution 720p --duration 4
+    python byte_dance.py seedance-2.6-flash run --prompt "..." --resolution 480p --duration 4
     python byte_dance.py seedance-2.5 run --prompt "..." --resolution <480p|720p|1080p|4k> --duration <4-30> [--omni-reference-task-type <reference|edit|extend>] [--image-url <url>] [--end-image-url <url>] [options]
     python byte_dance.py seedance run --prompt "..." --resolution <480p|720p|1080p|4k> --duration <4-15> [--image-url <url>] [--end-image-url <url>] [options]
     python byte_dance.py seedance-mini run --prompt "..." --resolution <480p|720p> --duration <4-15> [--image-url <url>] [--end-image-url <url>] [options]
@@ -67,6 +71,73 @@ def print_result(data, args, client):
         print(json.dumps(data, indent=2, ensure_ascii=False))
     else:
         print(output.get("output_url", ""))
+
+
+# ---------------------------------------------------------------------------
+# Seedance 2.6 and 2.6 Flash
+# ---------------------------------------------------------------------------
+
+SEEDANCE_26_LIMITS = {
+    "seedance-2.6": {"images": 30, "videos": 10, "audios": 10},
+    "seedance-2.6-flash": {"images": 10, "videos": 5, "audios": 5},
+}
+
+
+def add_seedance_2_6_args(p, *, flash=False):
+    model = "seedance-2.6-flash" if flash else "seedance-2.6"
+    p.set_defaults(model=model)
+    p.add_argument("--prompt", required=True, help="Video description or editing instructions")
+    resolutions = ("480p", "720p", "1080p") if flash else ("720p", "1080p", "4k")
+    p.add_argument("--resolution", required=True, choices=resolutions)
+    p.add_argument("--duration", required=True, type=int, choices=range(4, 31), metavar="4-30",
+                   help="Seconds; edit uses the longest input video length")
+    p.add_argument("--ratio", default="adaptive",
+                   choices=("adaptive", "16:9", "9:16", "1:1", "3:4", "4:3", "21:9"))
+    add_seedance_frame_args(p)
+    for key, limit in SEEDANCE_26_LIMITS[model].items():
+        p.add_argument("--" + key, nargs="+", help=f"Reference {key}: URLs or local paths (max {limit})")
+    p.add_argument("--omni-reference-task-type", choices=("reference", "edit", "extend"),
+                   help="Requires --videos. Editing and extension require adaptive ratio.")
+    p.add_argument("--generate-audio", action=argparse.BooleanOptionalAction, default=None,
+                   help="Enable or disable generated audio (omit to use API default)")
+    if flash:
+        p.add_argument("--seed", type=int, help="Random seed (-1 for random)")
+
+
+def add_seedance_2_6_flash_args(p):
+    add_seedance_2_6_args(p, flash=True)
+
+
+def build_seedance_2_6_body(args) -> dict:
+    limits = SEEDANCE_26_LIMITS[args.model]
+    mode = args.omni_reference_task_type
+    if not args.prompt.strip():
+        raise SystemExit("--prompt cannot be blank")
+    if args.end_image_url and not args.image_url:
+        raise SystemExit("--end-image-url requires --image-url")
+    if args.image_url and any(getattr(args, key) for key in limits):
+        raise SystemExit("Frame inputs cannot be combined with reference inputs")
+    if mode and not args.videos:
+        raise SystemExit("--omni-reference-task-type requires --videos")
+    if mode in ("edit", "extend") and args.ratio != "adaptive":
+        raise SystemExit("edit and extend require --ratio adaptive")
+    for key, limit in limits.items():
+        if len(getattr(args, key) or []) > limit:
+            raise SystemExit(f"--{key} accepts at most {limit} inputs")
+
+    body = {"model": args.model, "prompt": args.prompt, "resolution": args.resolution,
+            "duration": args.duration, "ratio": args.ratio}
+    for key in limits:
+        refs = getattr(args, key)
+        if refs:
+            body[key] = [resolve_local_file(ref, quiet=args.quiet) for ref in refs]
+    if mode:
+        body["omniReferenceTaskType"] = mode
+    if args.generate_audio is not None:
+        body["generateAudio"] = args.generate_audio
+    if getattr(args, "seed", None) is not None:
+        body["seed"] = args.seed
+    return apply_seedance_frame_body(body, args)
 
 
 # ---------------------------------------------------------------------------
@@ -399,6 +470,18 @@ TOOLS = {
         "endpoint": SEEDANCE_2_5_PATH, "add_args": add_seedance_2_5_draft_complete_args,
         "build_body": build_seedance_2_5_draft_complete_body, "help": "Generate a 1080p final video from a draft",
     },
+    "seedance-2.6": {
+        "endpoint": "/api/async/seedance_2.6",
+        "add_args": add_seedance_2_6_args,
+        "build_body": build_seedance_2_6_body,
+        "help": "Seedance 2.6: generate, edit or extend video (720p/1080p/4k)",
+    },
+    "seedance-2.6-flash": {
+        "endpoint": "/api/async/seedance_2.6_flash",
+        "add_args": add_seedance_2_6_flash_args,
+        "build_body": build_seedance_2_6_body,
+        "help": "Seedance 2.6 Flash: generate, edit or extend video (480p/720p/1080p)",
+    },
     "seedance-2.5": {
         "endpoint": SEEDANCE_2_5_PATH,
         "add_args": add_seedance_2_5_args,
@@ -428,7 +511,7 @@ TOOLS = {
 
 def main():
     parser = argparse.ArgumentParser(
-        description="DreamAPI ByteDance — Seedance 2.5/2.0 video generation, Seedance 2.0 Mini, and Seedream image generation.",
+        description="DreamAPI ByteDance — Seedance 2.6/2.6 Flash/2.5/2.0 video generation, Seedance 2.0 Mini, and Seedream image generation.",
     )
 
     tool_sub = parser.add_subparsers(dest="tool")
