@@ -4,6 +4,54 @@ Video generation and image generation tools powered by ByteDance models.
 
 Script: `scripts/byte_dance.py`
 
+## Seedance 2.6 and Seedance 2.6 Flash
+
+Both commands support text, a first frame, first and last frames, multimodal references, video editing and video extension. Use `run` to submit and poll, or `submit` followed by `query --task-id <id>` to resume polling.
+
+| Command and fixed model | POST endpoint | Resolutions | Max images / videos / audios |
+|---|---|---|---|
+| `seedance-2.6` | `/api/async/seedance_2.6` | 720p, 1080p, 4k | 30 / 10 / 10 |
+| `seedance-2.6-flash` | `/api/async/seedance_2.6_flash` | 480p, 720p, 1080p | 10 / 5 / 5 |
+
+### Parameters
+
+| Flag | JSON field | Type | Usage |
+|---|---|---|---|
+| `--prompt` | `prompt` | string | Required. Describe the scene, edit or extension direction. |
+| `--resolution` | `resolution` | string | Required. Choose a resolution from the model table. |
+| `--duration` | `duration` | integer | Required, 4–30 seconds, including for edits. |
+| `--ratio` | `ratio` | string | Default adaptive. Also accepts 16:9, 9:16, 1:1, 3:4, 4:3 and 21:9. |
+| `--image-url` | `imageUrl` | string | First frame. Use separately from reference arrays. |
+| `--end-image-url` | `endImageUrl` | string | Last frame, requires a first frame. |
+| `--images` | `images` | string[] | Space-separated reference images. |
+| `--videos` | `videos` | string[] | MP4 or MOV, 2–30 seconds each, up to 30 seconds total. Use at least 4 seconds for editing. |
+| `--audios` | `audios` | string[] | WAV or MP3, 2–30 seconds each, up to 30 seconds total. |
+| `--omni-reference-task-type` | `omniReferenceTaskType` | string | With videos only. Defaults to reference. Edit and extend require adaptive ratio. |
+| `--generate-audio` / `--no-generate-audio` | `generateAudio` | boolean | Omit to keep the API default. |
+| `--seed` | `seed` | integer | Flash only. Use -1 for a random seed. |
+
+Media flags accept URLs or local paths. Local files are uploaded before submission.
+
+```bash
+python scripts/byte_dance.py seedance-2.6 run --prompt "Slow aerial shot of a harbor" --resolution 720p --duration 4 --json
+python scripts/byte_dance.py seedance-2.6-flash run --prompt "Move from dawn to sunset" --image-url dawn.jpg --end-image-url sunset.jpg --resolution 480p --duration 4 --seed 42 --json
+python scripts/byte_dance.py seedance-2.6 run --prompt "Replace the sky with clouds" --videos harbor.mp4 --omni-reference-task-type edit --resolution 720p --duration 4 --json
+python scripts/byte_dance.py seedance-2.6-flash run --prompt "Continue the camera pan forward" --videos harbor.mp4 --omni-reference-task-type extend --resolution 720p --duration 4 --json
+```
+
+### Pricing
+
+Charges combine output seconds and total reference video input seconds. For edits, the longest input video determines billable output duration even when the requested duration differs.
+
+| Model | Resolution | Output USD/s | Video input USD/s |
+|---|---|---|---|
+| Seedance 2.6 | 720p | $0.4635 | $0.2790 |
+| Seedance 2.6 | 1080p | $1.1475 | $0.6855 |
+| Seedance 2.6 | 4k | $1.8465 | $1.1325 |
+| Seedance 2.6 Flash | 480p | $0.0915 | $0.0570 |
+| Seedance 2.6 Flash | 720p | $0.1860 | $0.1125 |
+| Seedance 2.6 Flash | 1080p | $0.3735 | $0.2235 |
+
 ## Seedance 2.5
 
 Generate videos using the Seedance 2.5 model with support for text prompts, reference images, reference videos, and audio.
