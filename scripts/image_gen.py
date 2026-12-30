@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""DreamAPI Image Generation — Flux and DreamImage 3.0.
+"""DreamAPI Image Generation — Flux, DreamImage 3.0, and Qwen Image 3.5.
 
 Subcommands:
     dreamimage-3.0  Generate or edit images with up to eight references
+    qwen-image-3.5-text-to-image   Generate images from text with Qwen Image 3.5
+    qwen-image-3.5-image-to-image  Edit images with 1 to 10 Qwen Image 3.5 references
     text2image   Generate images from text prompts
     image2image  Transform an image with text guidance
 
 Usage:
     python image_gen.py text2image run --prompt "..." [--width 1024] [--height 1024] [--num 1]
     python image_gen.py image2image run --image <url|path> --prompt "..." [options]
+    python image_gen.py qwen-image-3.5-text-to-image run --prompt "..." [--size 1024x1024]
+    python image_gen.py qwen-image-3.5-image-to-image run --prompt "..." --images <url|path> [...]
 """
 
 import argparse
@@ -24,6 +28,8 @@ from shared.upload import resolve_local_file
 
 TEXT2IMAGE_PATH = "/api/async/flux_text2image"
 IMAGE2IMAGE_PATH = "/api/async/flux_image2image"
+QWEN_IMAGE_35_PATH = "/api/async/qwen_image_3.5"
+QWEN_PROMPT_EXTEND_MODES = ["agent", "direct"]
 
 DEFAULT_TIMEOUT = 600
 DEFAULT_INTERVAL = 5
@@ -137,6 +143,86 @@ def build_dreamimage_body(args) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Qwen Image 3.5 (shared endpoint; text-to-image must not send images)
+# ---------------------------------------------------------------------------
+
+def add_qwen_image_35_common_args(p):
+    p.add_argument("--prompt", required=True, help="Text prompt")
+    p.add_argument("--n", type=int, default=None, help="Number of images to generate (1-6, default: 1)")
+    p.add_argument("--size", default=None, help="Output size: auto or WIDTHxHEIGHT, for example 1024x1024")
+    p.add_argument("--seed", type=int, default=None, help="Random seed (0-2147483647)")
+    p.add_argument("--prompt-extend", dest="prompt_extend", action="store_true", default=None,
+                   help="Rewrite the prompt (API default: true)")
+    p.add_argument("--no-prompt-extend", dest="prompt_extend", action="store_false",
+                   help="Disable prompt rewrite")
+    p.add_argument("--prompt-extend-mode", dest="prompt_extend_mode", default=None,
+                   choices=QWEN_PROMPT_EXTEND_MODES,
+                   help="Prompt rewrite mode: agent or direct (API default: agent)")
+    p.add_argument("--enable-thinking", dest="enable_thinking", action="store_true", default=None,
+                   help="Enable thinking while rewriting the prompt (API default: true)")
+    p.add_argument("--no-enable-thinking", dest="enable_thinking", action="store_false",
+                   help="Disable thinking while rewriting the prompt")
+    p.add_argument("--force-rgba", dest="force_rgba", action="store_true", default=None,
+                   help="Force an RGBA image with an alpha channel")
+    p.add_argument("--watermark", dest="watermark", action="store_true", default=None,
+                   help="Add a visible watermark")
+
+
+def add_qwen_image_35_t2i_args(p):
+    add_qwen_image_35_common_args(p)
+
+
+def add_qwen_image_35_i2i_args(p):
+    add_qwen_image_35_common_args(p)
+    p.add_argument("--images", nargs="+", required=True,
+                   help="1 to 10 reference image URLs or local paths")
+    p.add_argument("--consistent-edit", dest="consistent_edit", action="store_true", default=None,
+                   help="Keep unmodified regions during iterative editing")
+
+
+def _qwen_image_35_common_body(args) -> dict:
+    if not args.prompt.strip():
+        raise ValueError("--prompt cannot be blank")
+    if args.n is not None and not 1 <= args.n <= 6:
+        raise ValueError("--n must be an integer from 1 to 6")
+    if args.seed is not None and not 0 <= args.seed <= 2147483647:
+        raise ValueError("--seed must be between 0 and 2147483647")
+    body = {"prompt": args.prompt}
+    if args.n is not None:
+        body["n"] = args.n
+    if args.size is not None:
+        body["size"] = args.size
+    if args.seed is not None:
+        body["seed"] = args.seed
+    if args.prompt_extend is not None:
+        body["prompt_extend"] = args.prompt_extend
+    if args.prompt_extend_mode is not None:
+        body["prompt_extend_mode"] = args.prompt_extend_mode
+    if args.enable_thinking is not None:
+        body["enable_thinking"] = args.enable_thinking
+    if args.force_rgba:
+        body["force_rgba"] = True
+    if args.watermark:
+        body["watermark"] = True
+    return body
+
+
+def build_qwen_image_35_t2i_body(args) -> dict:
+    return _qwen_image_35_common_body(args)
+
+
+def build_qwen_image_35_i2i_body(args) -> dict:
+    images = args.images or []
+    if not 1 <= len(images) <= 10 or any(not image.strip() for image in images):
+        raise ValueError("--images accepts 1 to 10 nonempty references")
+    body = _qwen_image_35_common_body(args)
+    body["images"] = [resolve_local_file(image, quiet=args.quiet) for image in images]
+    if args.consistent_edit:
+        body["consistent_edit"] = True
+    return body
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -146,6 +232,18 @@ TOOLS = {
         "add_args": add_dreamimage_args,
         "build_body": build_dreamimage_body,
         "help": "Generate or edit images with DreamImage 3.0",
+    },
+    "qwen-image-3.5-text-to-image": {
+        "endpoint": QWEN_IMAGE_35_PATH,
+        "add_args": add_qwen_image_35_t2i_args,
+        "build_body": build_qwen_image_35_t2i_body,
+        "help": "Generate images from text with Qwen Image 3.5",
+    },
+    "qwen-image-3.5-image-to-image": {
+        "endpoint": QWEN_IMAGE_35_PATH,
+        "add_args": add_qwen_image_35_i2i_args,
+        "build_body": build_qwen_image_35_i2i_body,
+        "help": "Edit images with 1 to 10 Qwen Image 3.5 references",
     },
     "text2image": {
         "endpoint": TEXT2IMAGE_PATH,
@@ -164,7 +262,7 @@ TOOLS = {
 
 def main():
     parser = argparse.ArgumentParser(
-        description="DreamAPI Image Generation — Flux and DreamImage 3.0.",
+        description="DreamAPI Image Generation — Flux, DreamImage 3.0, and Qwen Image 3.5.",
     )
 
     tool_sub = parser.add_subparsers(dest="tool")

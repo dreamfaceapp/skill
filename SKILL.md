@@ -1,16 +1,16 @@
 ---
 name: dreamapi-skill
-description: "66 AI-powered tools for video generation, talking avatars, image editing, voice cloning, Google Gemini image generation, virtual try-on, OpenAI GPT image, and more — powered by DreamAPI. Describe what you want and the agent handles the rest."
+description: "68 AI-powered tools for video generation, talking avatars, image editing, voice cloning, Google Gemini image generation, virtual try-on, OpenAI GPT image, and more — powered by DreamAPI. Describe what you want and the agent handles the rest."
 compatibility: Requires Python 3.10+
 metadata:
-  tags: dreamapi, avatar, lipsync, video, image, voice, tts, flux, wan2.1, ai, api, text2image, image2video, face-swap, remove-bg, video-translate, voice-clone, google-gemini, image-gen, try-on, openai, gpt-image, seedream, dreamvideo, happywan
+  tags: dreamapi, avatar, lipsync, video, image, voice, tts, flux, wan2.1, ai, api, text2image, image2video, face-swap, remove-bg, video-translate, voice-clone, google-gemini, image-gen, try-on, openai, gpt-image, seedream, dreamvideo, happywan, qwen
   requires: python3
   primaryEnv: DREAMAPI_API_KEY
 ---
 
 # DreamAPI Skill
 
-> 66 AI tools powered by [DreamAPI](https://api.newportai.com/) — from Newport AI.
+> 68 AI tools powered by [DreamAPI](https://api.newportai.com/) — from Newport AI.
 
 ## Execution Rule
 
@@ -34,7 +34,7 @@ metadata:
 | Task Type | Estimated Time |
 |-----------|---------------|
 | Avatar (LipSync / DreamAvatar / Dreamact) | ~2–5 min |
-| Image Generation (Flux / Seedream) | ~30s–1 min |
+| Image Generation (Flux / Seedream / Qwen Image 3.5) | ~30s–1 min |
 | Nano Banana 3 | ~20s–3 min depending on task |
 | Google Gemini Image | ~30s–1 min |
 | Google Gemini Image Lite | ~3–6 min |
@@ -128,7 +128,7 @@ Decision tree:
 |--------|--------|-----------|-------------|
 | Auth | `scripts/auth.py` | [auth.md](references/auth.md) | API key management — login, status, logout |
 | Avatar | `scripts/avatar.py` | [avatar.md](references/avatar.md) | LipSync, LipSync 2.0, DreamAvatar 3.0 Fast, Dreamact |
-| Image Gen | `scripts/image_gen.py` | [image_gen.md](references/image_gen.md) | DreamImage 3.0, Flux Text-to-Image, Flux Image-to-Image |
+| Image Gen | `scripts/image_gen.py` | [image_gen.md](references/image_gen.md) | DreamImage 3.0, Qwen Image 3.5 Text-to-Image, Qwen Image 3.5 Image-to-Image, Flux Text-to-Image, Flux Image-to-Image |
 | Image Edit | `scripts/image_edit.py` | [image_edit.md](references/image_edit.md) | Colorize, Enhance, Outpainting, Swap Face, Remove BG, Virtual Try-On |
 | Video Gen | `scripts/video_gen.py` | [video_gen.md](references/video_gen.md) | Wan2.1 Text/Image/Head-Tail, DreamVideo 3.0 Text/Image/Reference |
 | HappyWan | `scripts/happywan.py` | [happywan.md](references/happywan.md) | HappyWan and HappyWan Prime: Text, Image, Reference, Edit, Extend |
@@ -158,6 +158,7 @@ What does the user need?
 │
 ├─ Generate an image from text?
 │  ├─ Using DreamImage 3.0 → image_gen.py dreamimage-3.0 run --prompt <text>
+│  ├─ Using Qwen Image 3.5 → image_gen.py qwen-image-3.5-text-to-image run --prompt <text>
 │  ├─ Using Flux → image_gen.py text2image
 │  ├─ Seedream 5.5 → byte_dance.py seedream-5.5
 │  ├─ Using Seedream → byte_dance.py seedream
@@ -174,6 +175,7 @@ What does the user need?
 │
 ├─ Transform an existing image?
 │  ├─ Using DreamImage 3.0 → image_gen.py dreamimage-3.0 run --prompt <text> --images <references...>
+│  ├─ Using Qwen Image 3.5 → image_gen.py qwen-image-3.5-image-to-image run --prompt <text> --images <references...>
 │  ├─ Using Flux → image_gen.py image2image
 │  ├─ Seedream 5.5 image-to-image → byte_dance.py seedream-5.5 --image
 │  ├─ Using Seedream (image-to-image) → byte_dance.py seedream --model seedream-5.0-pro [+ --image]
@@ -264,6 +266,8 @@ What does the user need?
 | "Generate an avatar from this photo and audio" | `avatar.py dreamavatar run` |
 | "Make this character do the dance in this video" | `avatar.py dreamact run` |
 | "Generate an image of..." | `image_gen.py text2image run` |
+| "Generate an image with Qwen Image 3.5" | `image_gen.py qwen-image-3.5-text-to-image run --prompt "..."` |
+| "Edit this image with Qwen Image 3.5" | `image_gen.py qwen-image-3.5-image-to-image run --prompt "..." --images <url>` |
 | "Generate or edit an image with Seedream 5.5" | `byte_dance.py seedream-5.5 run --prompt "..." [--image <url>]` |
 | "Generate a Seedance 2.5 draft, then a final video" | `byte_dance.py seedance-2.5-draft run ... --json`, then `seedance-2.5-draft-complete run --draft-task-ids <draft-id>` |
 | "Generate a premium image from text" | `byte_dance.py seedream run --model seedream-5.0-pro` (`--size` `1K`/`1.5K`/`2K` only) |
@@ -347,7 +351,7 @@ See [references/error_handling.md](references/error_handling.md) for error codes
 | Category | Tools | Count |
 |----------|-------|-------|
 | Avatar | LipSync, LipSync 2.0, DreamAvatar 3.0 Fast, Dreamact | 4 |
-| Image Generation | DreamImage 3.0, Flux Text-to-Image, Flux Image-to-Image | 3 |
+| Image Generation | DreamImage 3.0, Qwen Image 3.5 Text-to-Image, Qwen Image 3.5 Image-to-Image, Flux Text-to-Image, Flux Image-to-Image | 5 |
 | Image Editing | Colorize, Enhance, Outpainting, Swap Face, Remove BG, Virtual Try-On | 6 |
 | Video Generation | Wan2.1 Text/Image/Head-Tail, DreamVideo 3.0 Text/Image/Reference | 6 |
 | HappyWan | HappyWan and HappyWan Prime: Text, Image, Reference, Edit, Extend | 10 |
@@ -358,6 +362,6 @@ See [references/error_handling.md](references/error_handling.md) for error codes
 | Seed Audio | Seed Audio 1.5 Text To Audio, Reference To Audio, Video Translation, Audio Separation | 4 |
 | Google | Nano Banana 3, Nano Banana 2, Nano Banana Pro, Nano Banana Lite | 4 |
 | OpenAI | GPT Image 2 and GPT Image 2.5/2.6 Flare and Sunburst T2I/I2I | 9 |
-| **Total** | | **66** |
+| **Total** | | **68** |
 
 > **Never promise capabilities that don't exist as modules.**

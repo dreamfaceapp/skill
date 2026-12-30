@@ -1,6 +1,6 @@
 # Image Generation
 
-Generate or edit images with DreamImage 3.0 or Flux.
+Generate or edit images with DreamImage 3.0, Qwen Image 3.5, or Flux.
 
 Script: `scripts/image_gen.py`
 
@@ -24,6 +24,35 @@ python scripts/image_gen.py dreamimage-3.0 run --prompt "Place the cup from imag
 The maximum width × height is 4,194,304 pixels for 0–5 references, 3,145,728 for 6, 2,097,152 for 7 and 1,048,576 for 8.
 
 Use `submit` in place of `run` to get a task ID immediately. To resume polling without creating another paid task, run `python scripts/image_gen.py dreamimage-3.0 query --task-id "$TASK_ID"`. Results print one image URL per line. Add `--json` for the full result.
+
+---
+
+## Qwen Image 3.5
+
+Text-to-image and image-to-image share `POST /api/async/qwen_image_3.5`. Use separate commands. Text-to-image must not send `images`. Image-to-image requires 1 to 10 reference images.
+
+- **Text-to-image command:** `python image_gen.py qwen-image-3.5-text-to-image run --prompt "..."`
+- **Image-to-image command:** `python image_gen.py qwen-image-3.5-image-to-image run --prompt "..." --images <url|path>`
+
+### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `--prompt` | string | Yes | Text prompt. Image-to-image refers to each reference by its order in `--images` |
+| `--images` | string[] | Image-to-image only | 1 to 10 reference image URLs or local paths |
+| `--n` | integer | No | Number of images to generate (1-6, default: 1) |
+| `--size` | string | No | Output size: omit, `auto`, or `WIDTHxHEIGHT`, for example `1024x1024` |
+| `--seed` | integer | No | Random seed (0-2147483647) |
+| `--prompt-extend` / `--no-prompt-extend` | boolean | No | Rewrite the prompt (API default: true) |
+| `--prompt-extend-mode` | string | No | `agent` or `direct` (API default: `agent`) |
+| `--enable-thinking` / `--no-enable-thinking` | boolean | No | Thinking while rewriting the prompt (API default: true) |
+| `--force-rgba` | boolean | No | Force an RGBA image with an alpha channel |
+| `--watermark` | boolean | No | Add a visible watermark |
+| `--consistent-edit` | boolean | No | Image-to-image only. Keep unmodified regions during iterative editing |
+
+### Pricing
+
+A 1K output costs $0.0150 per image. A 2K output costs $0.0300 per image. 1500x1500 is 1K. If either side is greater than 1500, the output is 2K. When `size` is omitted or `auto`, pricing uses the 1K tier. Each reference image adds $0.0095.
 
 ---
 
