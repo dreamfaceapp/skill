@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""DreamAPI Image Generation — Flux Text-to-Image, Flux Image-to-Image.
+"""DreamAPI Image Generation — Flux and DreamImage 3.0.
 
 Subcommands:
+    dreamimage-3.0  Generate or edit images with up to eight references
     text2image   Generate images from text prompts
     image2image  Transform an image with text guidance
 
@@ -14,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 
@@ -99,11 +101,52 @@ def add_image2image_args(p):
     p.add_argument("--seed", type=int, default=None, help="Random seed")
 
 
+def add_dreamimage_args(p):
+    p.add_argument("--prompt", required=True, help="Image description or editing instructions")
+    p.add_argument("--images", action="extend", nargs="+", help="1-8 reference image URLs or local paths, in order")
+    p.add_argument("--width", type=int, default=1024, help="Output width in pixels (default: 1024)")
+    p.add_argument("--height", type=int, default=1024, help="Output height in pixels (default: 1024)")
+    p.add_argument("--num", type=int, default=1, help="Number of output images (default: 1)")
+    p.add_argument("--seed", type=int, default=42, help="Random seed (42-4294967295)")
+
+
+def build_dreamimage_body(args) -> dict:
+    images = args.images or []
+    if not args.prompt.strip():
+        raise ValueError("--prompt cannot be blank")
+    if len(images) > 8 or any(not image.strip() for image in images):
+        raise ValueError("--images accepts up to 8 nonempty references")
+    if min(args.width, args.height, args.num) < 1:
+        raise ValueError("--width, --height and --num must be positive")
+    if not 42 <= args.seed <= 4294967295:
+        raise ValueError("--seed must be between 42 and 4294967295")
+    max_pixels = {6: 3145728, 7: 2097152, 8: 1048576}.get(len(images), 4194304)
+    if args.width * args.height > max_pixels:
+        raise ValueError(f"Maximum output size with {len(images)} references: {max_pixels} pixels")
+
+    body = {"prompt": args.prompt, "width": args.width, "height": args.height,
+            "num": args.num, "seed": args.seed}
+    if images:
+        for image in images:
+            ref = urlsplit(image.strip())
+            is_url = ref.scheme in ("http", "https") and ref.hostname
+            if not is_url and not os.path.isfile(os.path.expanduser(image.strip())):
+                raise ValueError("Each reference must be an HTTP(S) URL or an existing local file")
+        body["images"] = [resolve_local_file(image, quiet=args.quiet) for image in images]
+    return body
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 TOOLS = {
+    "dreamimage-3.0": {
+        "endpoint": "/api/async/dreamimage_3.0",
+        "add_args": add_dreamimage_args,
+        "build_body": build_dreamimage_body,
+        "help": "Generate or edit images with DreamImage 3.0",
+    },
     "text2image": {
         "endpoint": TEXT2IMAGE_PATH,
         "add_args": add_text2image_args,
@@ -121,7 +164,7 @@ TOOLS = {
 
 def main():
     parser = argparse.ArgumentParser(
-        description="DreamAPI Image Generation — Flux text-to-image, Flux image-to-image.",
+        description="DreamAPI Image Generation — Flux and DreamImage 3.0.",
     )
 
     tool_sub = parser.add_subparsers(dest="tool")
@@ -150,13 +193,17 @@ def main():
     client = DreamAPIClient()
     tool_info = TOOLS[args.tool]
 
+    if args.action in ("run", "submit"):
+        try:
+            body = tool_info["build_body"](args)
+        except ValueError as exc:
+            parser.error(str(exc))
+
     if args.action == "run":
-        body = tool_info["build_body"](args)
         data = client.run_task(tool_info["endpoint"], body, timeout=args.timeout,
                                interval=args.interval, quiet=args.quiet)
         print_result(data, args, client)
     elif args.action == "submit":
-        body = tool_info["build_body"](args)
         task_id = client.submit_task(tool_info["endpoint"], body, quiet=args.quiet)
         print(task_id)
     elif args.action == "query":
